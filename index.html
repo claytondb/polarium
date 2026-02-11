@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polarium Clone - Flip Puzzle Game</title>
+    <meta name="description" content="A puzzle game where you draw a line to flip tiles and make each row the same color.">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #fff;
+            padding: 20px;
+        }
+
+        h1 {
+            margin: 20px 0 10px;
+            font-size: 2rem;
+        }
+
+        .subtitle {
+            color: #888;
+            margin-bottom: 20px;
+        }
+
+        .game-container {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .level-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .level-badge {
+            background: rgba(78, 205, 196, 0.3);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .moves-counter {
+            color: #888;
+        }
+
+        #grid {
+            display: grid;
+            gap: 4px;
+            margin: 20px 0;
+            user-select: none;
+        }
+
+        .cell {
+            width: 50px;
+            height: 50px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.15s, background 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .cell.white {
+            background: #fff;
+        }
+
+        .cell.black {
+            background: #333;
+        }
+
+        .cell.start {
+            background: #4ECDC4 !important;
+        }
+
+        .cell.end {
+            background: #FF6B6B !important;
+        }
+
+        .cell.path {
+            background: rgba(78, 205, 196, 0.5) !important;
+            transform: scale(0.9);
+        }
+
+        .cell:hover {
+            transform: scale(0.95);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4ECDC4 0%, #44A08D 100%);
+            color: #fff;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #FF6B6B 0%, #ee5a5a 100%);
+            color: #fff;
+        }
+
+        .instructions {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+
+        .instructions h3 {
+            color: #fff;
+            margin-bottom: 10px;
+        }
+
+        .win-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            z-index: 100;
+            display: none;
+        }
+
+        .win-message h2 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            color: #4ECDC4;
+        }
+
+        .win-message .stars {
+            font-size: 3rem;
+            margin-bottom: 20px;
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 99;
+            display: none;
+        }
+
+        .row-indicator {
+            position: absolute;
+            right: -30px;
+            font-size: 1.5rem;
+        }
+
+        .row-wrapper {
+            position: relative;
+            display: contents;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 Polarium</h1>
+    <p class="subtitle">Draw a line to flip tiles • Make each row one color</p>
+
+    <div class="game-container">
+        <div class="level-info">
+            <span class="level-badge">Level <span id="levelNum">1</span></span>
+            <span class="moves-counter">Best: <span id="bestMoves">-</span> moves</span>
+        </div>
+
+        <div id="grid"></div>
+
+        <div class="controls">
+            <button class="btn btn-danger" onclick="clearPath()">🗑️ Clear</button>
+            <button class="btn btn-primary" onclick="executePath()">✨ Flip!</button>
+            <button class="btn btn-secondary" onclick="resetLevel()">🔄 Reset</button>
+            <button class="btn btn-secondary" onclick="nextLevel()">➡️ Next</button>
+        </div>
+
+        <div class="instructions">
+            <h3>How to Play</h3>
+            <p>1. Click tiles to draw a path from a START edge to an END edge</p>
+            <p>2. Click "Flip!" to flip all tiles in your path</p>
+            <p>3. Goal: Make every ROW all white OR all black</p>
+        </div>
+    </div>
+
+    <div class="overlay" id="overlay"></div>
+    <div class="win-message" id="winMessage">
+        <h2>🎉 Level Complete!</h2>
+        <div class="stars" id="stars">⭐⭐⭐</div>
+        <p>Moves: <span id="winMoves">0</span></p>
+        <button class="btn btn-primary" onclick="nextLevel()" style="margin-top: 20px;">Next Level →</button>
+    </div>
+
+    <script>
+        // Levels - each is a 2D array of 0 (white) and 1 (black)
+        const levels = [
+            // Level 1 - Simple
+            [
+                [0, 1, 0],
+                [1, 0, 1],
+                [0, 1, 0]
+            ],
+            // Level 2
+            [
+                [0, 1, 1, 0],
+                [1, 0, 0, 1],
+                [0, 1, 1, 0]
+            ],
+            // Level 3
+            [
+                [1, 0, 1, 0, 1],
+                [0, 1, 0, 1, 0],
+                [1, 0, 1, 0, 1],
+                [0, 1, 0, 1, 0]
+            ],
+            // Level 4
+            [
+                [0, 0, 1, 1, 0, 0],
+                [1, 1, 0, 0, 1, 1],
+                [0, 1, 1, 1, 1, 0],
+                [1, 0, 0, 0, 0, 1]
+            ],
+            // Level 5
+            [
+                [1, 0, 0, 1, 0, 0, 1],
+                [0, 1, 1, 0, 1, 1, 0],
+                [1, 0, 0, 1, 0, 0, 1],
+                [0, 1, 1, 0, 1, 1, 0],
+                [1, 0, 0, 1, 0, 0, 1]
+            ],
+            // Level 6
+            [
+                [0, 1, 0, 1, 0, 1, 0, 1],
+                [1, 0, 1, 0, 1, 0, 1, 0],
+                [0, 1, 0, 1, 0, 1, 0, 1],
+                [1, 0, 1, 0, 1, 0, 1, 0],
+                [0, 1, 0, 1, 0, 1, 0, 1],
+                [1, 0, 1, 0, 1, 0, 1, 0]
+            ]
+        ];
+
+        let currentLevel = 0;
+        let grid = [];
+        let path = [];
+        let isDrawing = false;
+        let moveCount = 0;
+
+        function init() {
+            loadLevel(currentLevel);
+        }
+
+        function loadLevel(levelIndex) {
+            currentLevel = levelIndex % levels.length;
+            grid = levels[currentLevel].map(row => [...row]);
+            path = [];
+            moveCount = 0;
+            document.getElementById('levelNum').textContent = currentLevel + 1;
+            renderGrid();
+        }
+
+        function renderGrid() {
+            const gridEl = document.getElementById('grid');
+            const rows = grid.length;
+            const cols = grid[0].length;
+            
+            gridEl.style.gridTemplateColumns = `repeat(${cols}, 50px)`;
+            gridEl.innerHTML = '';
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = `cell ${grid[r][c] === 0 ? 'white' : 'black'}`;
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+
+                    // Check if cell is in path
+                    const pathIndex = path.findIndex(p => p.row === r && p.col === c);
+                    if (pathIndex === 0) {
+                        cell.classList.add('start');
+                    } else if (pathIndex === path.length - 1 && path.length > 1) {
+                        cell.classList.add('end');
+                    } else if (pathIndex > 0) {
+                        cell.classList.add('path');
+                    }
+
+                    cell.addEventListener('mousedown', () => startPath(r, c));
+                    cell.addEventListener('mouseenter', () => continuePath(r, c));
+                    cell.addEventListener('touchstart', (e) => {
+                        e.preventDefault();
+                        startPath(r, c);
+                    });
+
+                    gridEl.appendChild(cell);
+                }
+            }
+        }
+
+        function startPath(row, col) {
+            path = [{ row, col }];
+            isDrawing = true;
+            renderGrid();
+        }
+
+        function continuePath(row, col) {
+            if (!isDrawing) return;
+
+            // Check if adjacent to last cell in path
+            const last = path[path.length - 1];
+            const isAdjacent = (
+                (Math.abs(row - last.row) === 1 && col === last.col) ||
+                (Math.abs(col - last.col) === 1 && row === last.row)
+            );
+
+            if (!isAdjacent) return;
+
+            // Check if already in path (allow going back)
+            const existingIndex = path.findIndex(p => p.row === row && p.col === col);
+            if (existingIndex !== -1) {
+                path = path.slice(0, existingIndex + 1);
+            } else {
+                path.push({ row, col });
+            }
+
+            renderGrid();
+        }
+
+        document.addEventListener('mouseup', () => {
+            isDrawing = false;
+        });
+
+        document.addEventListener('touchend', () => {
+            isDrawing = false;
+        });
+
+        function clearPath() {
+            path = [];
+            renderGrid();
+        }
+
+        function executePath() {
+            if (path.length < 2) {
+                alert('Draw a path first!');
+                return;
+            }
+
+            // Flip all cells in path
+            for (const { row, col } of path) {
+                grid[row][col] = grid[row][col] === 0 ? 1 : 0;
+            }
+
+            moveCount++;
+            path = [];
+            renderGrid();
+
+            // Check win condition
+            if (checkWin()) {
+                showWin();
+            }
+        }
+
+        function checkWin() {
+            // Each row must be all the same color
+            for (const row of grid) {
+                const first = row[0];
+                if (!row.every(cell => cell === first)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function showWin() {
+            const stars = moveCount <= 1 ? '⭐⭐⭐' : moveCount <= 3 ? '⭐⭐' : '⭐';
+            document.getElementById('stars').textContent = stars;
+            document.getElementById('winMoves').textContent = moveCount;
+            document.getElementById('overlay').style.display = 'block';
+            document.getElementById('winMessage').style.display = 'block';
+        }
+
+        function hideWin() {
+            document.getElementById('overlay').style.display = 'none';
+            document.getElementById('winMessage').style.display = 'none';
+        }
+
+        function resetLevel() {
+            hideWin();
+            loadLevel(currentLevel);
+        }
+
+        function nextLevel() {
+            hideWin();
+            loadLevel(currentLevel + 1);
+        }
+
+        function prevLevel() {
+            hideWin();
+            loadLevel(currentLevel - 1 + levels.length);
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') executePath();
+            if (e.key === 'Escape') clearPath();
+            if (e.key === 'r' || e.key === 'R') resetLevel();
+            if (e.key === 'ArrowRight') nextLevel();
+            if (e.key === 'ArrowLeft') prevLevel();
+        });
+
+        init();
+    </script>
+</body>
+</html>
